@@ -1,0 +1,32 @@
+name: Restore verified ShopPOS public release
+on:
+  push:
+    paths:
+      - '.github/workflows/restore-public-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct and verify official distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test -f release-part-00.b64; then
+            cat release-part-{00,01,02,03,04,05,06,07}.b64 | tr -d '\r\n' | base64 --decode > ShopPOS-1.5-Public-Release.zip
+          fi
+          echo '2ae4e7d14416e91d2ecd55f3622fea22b19047313751d39048d82933ebf1e904  ShopPOS-1.5-Public-Release.zip' | sha256sum --check
+          unzip -q -o ShopPOS-1.5-Public-Release.zip
+          sha256sum --check SHA256SUMS.txt
+          git rm --ignore-unmatch ShopPOS-1.4.apk
+          git rm --ignore-unmatch release-part-*.b64
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish verified ShopPOS 1.5 APK, Windows setup and complete Pages website'
+            git push
+          fi
